@@ -22,15 +22,27 @@ DISCLAIMER: CloudDash is not affiliated with Amazon Web Services.
 - Provide native builds for Windows, Linux, macOS, Android, iPhone, and iPad.
 - Make the source available so users can inspect, build, and contribute to the app.
 
-## Apple App Store preparation
+## Releasing CloudDash
 
-The [listing metadata](store/apple/listing.json) uses one [App Store Connect record](https://appstoreconnect.apple.com/apps/6837349494/distribution) for `dev.clouddash.aws` with iOS and macOS enabled. The iOS target supports both iPhone and iPad.
+Bump the version in [the Tauri configuration](src-tauri/tauri.conf.json), then run [**Actions → Release**](.github/workflows/release.yml) on `main`. A stable release attaches the Android APK and AAB to the GitHub Release, submits the Windows MSIX to the Microsoft Store, and submits the iPhone/iPad and macOS builds to Apple. GitHub drafts, prereleases, and runs from other branches skip store submissions. Use **Apple release notes** to supply the English What’s New text for both Apple stores.
 
-On a Mac with Xcode and the team’s distribution signing configured, build the iPhone and iPad package with `npm run tauri-ios-build -- --export-method app-store-connect`. Capture screenshots from the corresponding Apple builds and provide App Review with dedicated sample AWS access through its private review fields.
+Apple and Microsoft publish after their respective reviews. Each store has its own job result in the Release run. If an Apple submission fails after upload, fix the reported issue and rerun that submission job. It reuses the signed artifact while it’s available and checks whether App Store Connect already received its build. If Apple rejects the binary, rerun the platform’s build job to create a new signed artifact and retry submission.
 
-### Mac App Store package
+### App Store Connect setup
 
-The [Mac App Store workflow](.github/workflows/mac-app-store.yml) builds a universal Apple Silicon and Intel app, verifies its signature, and produces a signed `CloudDash-for-AWS.pkg`. Set these secrets in the GitHub `mac-app-store` environment before running it:
+CloudDash uses one [App Store Connect record](https://appstoreconnect.apple.com/apps/6837349494/distribution) with separate iOS and macOS versions. Prepare the required listing metadata, screenshots, and private App Review access before the first submission for each platform. If App Store Connect already has a first-version draft, set its version number to match the Tauri configuration. For updates, Release creates the matching version when needed and selects the build from that run. App Store Connect can require additional information such as export compliance before it accepts a submission.
+
+Use an App Store Connect team API key with the **App Manager** role. Configure the issuer UUID, key ID, and private key in the `ios-app-store` and `mac-app-store` GitHub environments using the corresponding `IOS_APP_STORE_API_*` and `MAC_APP_STORE_API_*` secrets. Upload-only Developer keys need to be replaced with keys that can submit builds for review.
+
+The `ios-app-store` environment also needs the following signing secrets.
+
+| Secret | Value |
+| --- | --- |
+| `IOS_APP_STORE_CERTIFICATE` | Base64-encoded Apple Distribution `.p12` export. |
+| `IOS_APP_STORE_CERTIFICATE_PASSWORD` | Password for the `.p12` export. |
+| `IOS_APP_STORE_PROVISIONING_PROFILE` | Base64-encoded iOS App Store provisioning profile for `dev.clouddash.aws`. |
+
+The `mac-app-store` environment needs the following signing secrets.
 
 | Secret | Value |
 | --- | --- |
@@ -38,17 +50,9 @@ The [Mac App Store workflow](.github/workflows/mac-app-store.yml) builds a unive
 | `MAC_APP_STORE_APP_CERTIFICATE_PASSWORD` | Password for that `.p12` export. |
 | `MAC_APP_STORE_INSTALLER_CERTIFICATE` | Base64-encoded `.p12` export of the Mac Installer Distribution certificate and its private key. |
 | `MAC_APP_STORE_INSTALLER_CERTIFICATE_PASSWORD` | Password for that `.p12` export. |
-| `MAC_APP_STORE_PROVISIONING_PROFILE` | Base64-encoded Mac App Store Connect provisioning profile for `dev.clouddash.aws`, created with the same app distribution certificate. |
+| `MAC_APP_STORE_PROVISIONING_PROFILE` | Base64-encoded Mac App Store provisioning profile for `dev.clouddash.aws` from the signing team. |
 
-Run **Actions → Mac App Store → Run workflow** and download the `clouddash-mac-app-store` artifact. Upload the `.pkg` using Transporter on a Mac. The package uses the marketing version from [the Tauri configuration](src-tauri/tauri.conf.json) and a build number based on the workflow run and attempt. Set the App Store Connect macOS version to the matching marketing version before attaching the processed build.
-
-### Upload to App Store Connect from GitHub Actions
-
-Create an App Store Connect team API key with the **Developer** role. Add the issuer UUID as `MAC_APP_STORE_API_ISSUER_ID`, the key ID as `MAC_APP_STORE_API_KEY_ID`, and the contents of the downloaded `.p8` as `MAC_APP_STORE_API_PRIVATE_KEY` in the `mac-app-store` environment.
-
-From **Actions → Upload to App Store Connect**, run [the upload workflow](.github/workflows/mac-app-store-upload.yml) on `main`. Enter the numeric run ID from the successful Mac App Store build URL. The workflow verifies and uploads that build’s signed installer. After Apple processes it, select the build on the macOS draft in App Store Connect.
-
-See the [Apple app record guide](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app/) and [Tauri App Store guide](https://v2.tauri.app/distribute/app-store/).
+See the [Apple listing metadata](store/apple/listing.json) and [App Review submission requirements](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app).
 
 ## Sponsorship
 

@@ -30,7 +30,7 @@ export default defineConfig(async () => ({
   },
 
   test: {
-    include: ["src/**/*.{test,spec}.{js,ts}"],
+    include: ["src/**/*.{test,spec}.{js,ts}", "scripts/**/*.test.js"],
     environment: "jsdom",
   },
 }));
